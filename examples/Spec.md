@@ -12,6 +12,8 @@ Prelude:
     prefix bf: <http://id.loc.gov/ontologies/bibframe/>
     prefix lcrel: <http://id.loc.gov/vocabulary/relators/>
 
+    base <http://example.org/>
+
 ## Basic Shapes
 
 This is simply done using dictionary lookups.
@@ -39,7 +41,25 @@ Assuming:
 
 ## Using Varying Granularities
 
-This is where TVMs become really interesting. It is also where we start to use OWL and even reification in a somewhat audacious manner...
+This is about where the expressive power of OWL Full can be reduced to simpler
+mappings, resulting in efficient runtime performance when mapping vocabularies
+of different granularities, by following what can be entailed.
+
+## A Note on Rolification
+
+Some patterns below define a rolification property used in subproperty chain
+axioms. The rolification pattern looks like:
+
+    [ owl:onProperty ?a_X ; owl:hasSelf true ;
+      owl:equivalentClass ?X ] .
+
+and means that if a thing is of `rdf:type ?X`, it has a `?a_X` relationship *to
+itself*.
+
+This can be used in a subproperty chain axiom as a type qualifying
+relationship. That pattern looks like:
+
+    ?shorthand owl:propertyChainAxiom ( ?step ?a_X ?step2 ) .
 
 ### Structured Values and Shorthand Properties
 
@@ -60,12 +80,12 @@ Expect:
 Assuming:
 
     schema:isbn
-        owl:propertyChainAxiom (
-                [ rdfs:subPropertyOf bf:identifiedBy ; rdfs:range bf:Isbn ]
-                rdf:value
-            ) .
+        owl:propertyChainAxiom ( bf:identifiedBy _:a_Isbn rdf:value ) .
 
-### Qualified Relations as Reifications
+    [ owl:onProperty _:a_Isbn ; owl:hasSelf true ;
+      owl:equivalentClass bf:Isbn ] .
+
+### Qualified Relations as Restrictions
 
 Given:
 
@@ -82,30 +102,31 @@ Target:
 Expect:
 
     </work>
+        lcrel:ill </person/a> ;
         dc:contributor </person/a> .
 
 Assuming:
 
     bf:Contribution
-        rdfs:subClassOf rdf:Statement, [
-                owl:onProperty rdf:predicate; owl:hasValue dc:contributor ] .
+        rdfs:subClassOf [ owl:onProperty bf:role ;
+                          owl:hasValue dc:contributor ] .
 
     bf:contribution
         rdfs:range bf:Contribution ;
-        rdfs:subPropertyOf [ owl:inverseOf rdf:subject ] .
+        rdfs:subPropertyOf rdf:type .
 
     bf:role
         rdfs:domain bf:Contribution ;
-        rdfs:subPropertyOf rdf:predicate .
+        rdfs:subPropertyOf owl:onProperty .
 
     bf:agent
         rdfs:domain bf:Contribution ;
-        rdfs:subPropertyOf rdf:object .
+        rdfs:subPropertyOf owl:hasValue .
 
     lcrel:ill
         rdfs:subPropertyOf dc:contributor .
 
-### Reification and Events
+### Events as Qualified Relationships
 
 Given:
 
@@ -127,18 +148,13 @@ Expect:
 Assuming:
 
     schema:datePublished
-        rdfs:subPropertyOf dcterms:issued ;
-        owl:propertyChainAxiom (
-            [ rdfs:subPropertyOf bf:provisionActivity ;
-               rdfs:range bf:Publication ]
-            bf:date
-          ) .
+        rdfs:subPropertyOf dc:issued ;
+        owl:propertyChainAxiom ( bf:provisionActivity _:a_Publication bf:date ) .
 
-    dcterms:publisher
+    dc:publisher
         owl:equivalentProperty schema:publisher ;
-        owl:propertyChainAxiom (
-            [ rdfs:subPropertyOf bf:provisionActivity ;
-              rdfs:range bf:Publication ]
-          bf:agent
-        ) .
+        owl:propertyChainAxiom ( bf:provisionActivity _:a_Publication bf:agent ) .
+
+    [ owl:onProperty _:a_Publication ; owl:hasSelf true ;
+      owl:equivalentClass bf:Publication ] .
 
